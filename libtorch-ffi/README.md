@@ -113,7 +113,7 @@ configure-options:
 
 ### Nix Support
 
-The package detects when it's being built in a Nix sandbox and skips the automatic download. In this case, libtorch should be provided through Nix derivation inputs.
+The package detects when it's being built by Nix and skips the automatic download. In this case, libtorch should be provided through Nix derivation inputs.
 
 ### Troubleshooting
 

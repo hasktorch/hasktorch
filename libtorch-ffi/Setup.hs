@@ -113,8 +113,8 @@ getCudaFlavor = do
 
 ensureLibtorch :: IO (Maybe FilePath)
 ensureLibtorch = do
-  isSandbox <- isNixSandbox
-  if isSandbox
+  isNix <- isNixBuild
+  if isNix
     then return Nothing
     else do
       -- Use a system-wide libtorch (e.g. a distro package such as Arch's
@@ -128,19 +128,18 @@ ensureLibtorch = do
           pure (Just prefix)
         Nothing -> downloadLibtorch
 
-isNixSandbox :: IO Bool
-isNixSandbox = do
-  nix <- lookupEnv "NIX_BUILD_TOP"
-  case nix of
-    Just path -> do
-      let isNixPath = any (`isPrefixOf` path) ["/build", "/private/tmp/nix-build"]
-      if isNixPath
-        then do
-          putStrLn "Nix sandbox detected; skipping libtorch download."
-          return True
-        else do
-          return False
-    Nothing -> return False
+-- Nix builds set NIX_BUILD_TOP. nix-shell and nix develop set it too, but
+-- also set IN_NIX_SHELL. The build directory's location varies: it is not
+-- necessarily under /build or /private/tmp/nix-build.
+isNixBuild :: IO Bool
+isNixBuild = do
+  buildTop <- lookupEnv "NIX_BUILD_TOP"
+  inShell <- lookupEnv "IN_NIX_SHELL"
+  case (buildTop, inShell) of
+    (Just _, Nothing) -> do
+      putStrLn "Nix build detected; skipping libtorch download."
+      return True
+    _ -> return False
 
 downloadLibtorch :: IO (Maybe FilePath)
 downloadLibtorch = do
