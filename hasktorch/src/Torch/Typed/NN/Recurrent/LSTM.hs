@@ -50,6 +50,7 @@ import qualified Torch.Tensor as D
 import qualified Torch.TensorFactories as D
 import Torch.Typed.Factories
 import Torch.Typed.Functional hiding (sqrt)
+import Torch.Typed.Initializers (orthogonal, xavierUniform)
 import Torch.Typed.NN.Dropout
 import Torch.Typed.NN.Recurrent.Auxiliary
 import Torch.Typed.Parameter
@@ -123,6 +124,9 @@ instance Parameterized (LSTMLayer inputSize hiddenSize 'Bidirectional dtype devi
   replaceParameters _ (wi :. wh :. bi :. bh :. wi' :. wh' :. bi' :. bh' :. HNil) =
     LSTMBidirectionalLayer wi wh bi bh wi' wh' bi' bh'
 
+-- Xavier uniform input weights, orthogonal recurrent weights and zero biases,
+-- as in Keras, see
+-- https://discuss.pytorch.org/t/initializing-rnn-gru-and-gru-correctly/23605
 instance
   ( RandDTypeIsValid device dtype,
     KnownNat inputSize,
@@ -136,8 +140,8 @@ instance
   where
   sample _ =
     LSTMUnidirectionalLayer
-      <$> (makeIndependent =<< xavierUniformLSTM)
-      <*> (makeIndependent =<< xavierUniformLSTM)
+      <$> (makeIndependent =<< xavierUniform (5.0 / 3))
+      <*> (makeIndependent =<< orthogonal 1.0)
       <*> (makeIndependent =<< pure zeros)
       <*> (makeIndependent =<< pure zeros)
 
@@ -154,12 +158,12 @@ instance
   where
   sample _ =
     LSTMBidirectionalLayer
-      <$> (makeIndependent =<< xavierUniformLSTM)
-      <*> (makeIndependent =<< xavierUniformLSTM)
+      <$> (makeIndependent =<< xavierUniform (5.0 / 3))
+      <*> (makeIndependent =<< orthogonal 1.0)
       <*> (makeIndependent =<< pure zeros)
       <*> (makeIndependent =<< pure zeros)
-      <*> (makeIndependent =<< xavierUniformLSTM)
-      <*> (makeIndependent =<< xavierUniformLSTM)
+      <*> (makeIndependent =<< xavierUniform (5.0 / 3))
+      <*> (makeIndependent =<< orthogonal 1.0)
       <*> (makeIndependent =<< pure zeros)
       <*> (makeIndependent =<< pure zeros)
 
@@ -432,10 +436,6 @@ instance
   ) =>
   Parameterized (LSTM inputSize hiddenSize numLayers directionality dtype device)
 
--- TODO: when we have cannonical initializers do this correctly:
--- https://github.com/pytorch/pytorch/issues/9221
--- https://discuss.pytorch.org/t/initializing-rnn-gru-and-lstm-correctly/23605
-
 instance A.Parameterized (LSTM inputSize hiddenSize numLayers directionality dtype device) where
   flattenParameters LSTM {..} = A.flattenParameters lstm_layer_stack
   _replaceParameters LSTM {..} = do
@@ -445,25 +445,6 @@ instance A.Parameterized (LSTM inputSize hiddenSize numLayers directionality dty
         { lstm_layer_stack = lstm_layer_stack',
           ..
         }
-
--- | Helper to do xavier uniform initializations on weight matrices and
--- orthagonal initializations for the gates. (When implemented.)
-xavierUniformLSTM ::
-  forall device dtype hiddenSize featureSize.
-  ( KnownDType dtype,
-    KnownNat hiddenSize,
-    KnownNat featureSize,
-    KnownDevice device,
-    RandDTypeIsValid device dtype
-  ) =>
-  IO (Tensor device dtype '[4 * hiddenSize, featureSize])
-xavierUniformLSTM = do
-  init <- randn :: IO (Tensor device dtype '[4 * hiddenSize, featureSize])
-  UnsafeMkTensor
-    <$> xavierUniformFIXME
-      (toDynamic init)
-      (5.0 / 3)
-      (shape @device @dtype @'[4 * hiddenSize, featureSize] init)
 
 instance
   ( KnownDType dtype,
