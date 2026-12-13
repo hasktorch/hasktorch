@@ -313,3 +313,33 @@ spec = do
         attn_mask = ones' [2, 4, 4]
         result = scaled_dot_product_attention query key value (Just attn_mask) 0.0 False 1.0 False
     shape result `shouldBe` [2, 4, 8]
+  it "indexAdd" $ do
+    let input = ones' [3]
+        index = asTensor ([1, 1] :: [Int])
+        source = asTensor ([2, 3] :: [Float])
+    (asValue (indexAdd 0 index source input) :: [Float]) `shouldBe` [1, 6, 1]
+    (asValue (indexAddWithAlpha 0 (2 :: Int) index source input) :: [Float]) `shouldBe` [1, 11, 1]
+  it "indexFill" $ do
+    let input = ones' [3]
+        index = asTensor ([0, 2] :: [Int])
+    (asValue (indexFill 0 index (5 :: Float) input) :: [Float]) `shouldBe` [5, 1, 5]
+  it "indexReduce" $ do
+    let input = ones' [3]
+        index = asTensor ([1, 1] :: [Int])
+        source = asTensor ([2, 3] :: [Float])
+    (asValue (indexReduce 0 IndexedSum IncludeSelf index source input) :: [Float]) `shouldBe` [1, 6, 1]
+    (asValue (indexReduce 0 IndexedSum ExcludeSelf index source input) :: [Float]) `shouldBe` [1, 5, 1]
+    (asValue (indexReduce 0 IndexedProd IncludeSelf index source input) :: [Float]) `shouldBe` [1, 6, 1]
+    (asValue (indexReduce 0 IndexedMean ExcludeSelf index source input) :: [Float]) `shouldBe` [1, 2.5, 1]
+  it "scatterAdd" $ do
+    let input = ones' [2, 2]
+        index = asTensor ([[0, 0], [1, 0]] :: [[Int]])
+        source = asTensor ([[1, 2], [3, 4]] :: [[Float]])
+    (asValue (scatterAdd 1 index source input) :: [[Float]]) `shouldBe` [[4, 1], [5, 4]]
+  it "scatterReduce" $ do
+    let input = ones' [3]
+        index = asTensor ([1, 1] :: [Int])
+        source = asTensor ([2, 3] :: [Float])
+    (asValue (scatterReduce 0 IndexedSum IncludeSelf index source input) :: [Float]) `shouldBe` [1, 6, 1]
+    (asValue (scatterReduce 0 IndexedSum ExcludeSelf index source input) :: [Float]) `shouldBe` [1, 5, 1]
+    (asValue (scatterReduce 0 IndexedMax ExcludeSelf index source input) :: [Float]) `shouldBe` [1, 3, 1]
