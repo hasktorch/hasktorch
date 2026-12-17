@@ -1799,6 +1799,134 @@ index ::
   Tensor
 index _indices _self = unsafePerformIO $ cast2 ATen.index_tl _self _indices
 
+data IndexedReduction = IndexedSum | IndexedProd | IndexedMean | IndexedMax | IndexedMin
+  deriving (Eq, Show)
+
+data IncludeSelf = IncludeSelf | ExcludeSelf deriving (Eq, Show)
+
+-- | Add source slices to the input along a dimension. Repeated indices
+-- accumulate.
+indexAdd ::
+  -- | dimension
+  Int ->
+  -- | index vector
+  Tensor ->
+  -- | source
+  Tensor ->
+  -- | input
+  Tensor ->
+  -- | output
+  Tensor
+indexAdd dim = indexAddWithAlpha dim (1 :: Int)
+
+-- | Like 'indexAdd', scaling the source by @alpha@. For integral tensors
+-- @alpha@ is truncated toward zero.
+indexAddWithAlpha ::
+  Scalar a =>
+  -- | dimension
+  Int ->
+  -- | alpha
+  a ->
+  -- | index vector
+  Tensor ->
+  -- | source
+  Tensor ->
+  -- | input
+  Tensor ->
+  -- | output
+  Tensor
+indexAddWithAlpha dim alpha index source input =
+  unsafePerformIO $ cast5 ATen.index_add_tltts input dim index source alpha
+
+-- | Fill the selected slices with a scalar.
+indexFill ::
+  Scalar a =>
+  -- | dimension
+  Int ->
+  -- | index vector
+  Tensor ->
+  -- | fill value
+  a ->
+  -- | input
+  Tensor ->
+  -- | output
+  Tensor
+indexFill dim index value input =
+  unsafePerformIO $ cast4 ATen.index_fill_tlts input dim index value
+
+-- | Reduce source slices into the input. Bool and complex tensors are not
+-- supported.
+indexReduce ::
+  -- | dimension
+  Int ->
+  -- | reduction
+  IndexedReduction ->
+  -- | include self
+  IncludeSelf ->
+  -- | index vector
+  Tensor ->
+  -- | source
+  Tensor ->
+  -- | input
+  Tensor ->
+  -- | output
+  Tensor
+indexReduce dim reduction includeSelf index source input = case reduction of
+  -- libtorch's index_reduce has no sum, so add onto the input, with the
+  -- updated slices zeroed first when it is excluded.
+  IndexedSum -> indexAdd dim index source $ case includeSelf of
+    IncludeSelf -> input
+    ExcludeSelf -> indexFill dim (toType Int64 index) (0 :: Int) input
+  IndexedProd -> reduce "prod"
+  IndexedMean -> reduce "mean"
+  IndexedMax -> reduce "amax"
+  IndexedMin -> reduce "amin"
+  where
+    reduce :: String -> Tensor
+    reduce name =
+      unsafePerformIO $ cast6 ATen.index_reduce_tlttsb input dim index source name (includeSelf == IncludeSelf)
+
+-- | Add source elements to the input, using one index per element.
+scatterAdd ::
+  -- | dimension
+  Int ->
+  -- | indices
+  Tensor ->
+  -- | source
+  Tensor ->
+  -- | input
+  Tensor ->
+  -- | output
+  Tensor
+scatterAdd dim index source input = unsafePerformIO $ cast4 ATen.scatter_add_tltt input dim index source
+
+-- | Reduce source elements into the input, using one index per element.
+scatterReduce ::
+  -- | dimension
+  Int ->
+  -- | reduction
+  IndexedReduction ->
+  -- | include self
+  IncludeSelf ->
+  -- | indices
+  Tensor ->
+  -- | source
+  Tensor ->
+  -- | input
+  Tensor ->
+  -- | output
+  Tensor
+scatterReduce dim reduction includeSelf index source input =
+  unsafePerformIO $ cast6 ATen.scatter_reduce_tlttsb input dim index source name (includeSelf == IncludeSelf)
+  where
+    name :: String
+    name = case reduction of
+      IndexedSum -> "sum"
+      IndexedProd -> "prod"
+      IndexedMean -> "mean"
+      IndexedMax -> "amax"
+      IndexedMin -> "amin"
+
 -- Copies the elements of tensor into the self tensor (out-of-place) by selecting the indices in the order given in index.
 -- For example, if dim == 0 and index[i] == j, then the ith row of tensor is copied to the jth row of self.
 -- The dimth dimension of tensor must have the same size as the length of index (which must be a vector), and all other dimensions must match self, or an error will be raised.

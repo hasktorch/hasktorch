@@ -337,6 +337,12 @@ type family DTypeIsNotBool (device :: (D.DeviceType, Nat)) (dtype :: D.DType) ::
   DTypeIsNotBool '(deviceType, _) D.Bool = UnsupportedDTypeForDevice deviceType D.Bool
   DTypeIsNotBool _ _ = ()
 
+type family DTypeIsNotComplex (device :: (D.DeviceType, Nat)) (dtype :: D.DType) :: Constraint where
+  DTypeIsNotComplex '(deviceType, _) D.ComplexHalf = UnsupportedDTypeForDevice deviceType D.ComplexHalf
+  DTypeIsNotComplex '(deviceType, _) D.ComplexFloat = UnsupportedDTypeForDevice deviceType D.ComplexFloat
+  DTypeIsNotComplex '(deviceType, _) D.ComplexDouble = UnsupportedDTypeForDevice deviceType D.ComplexDouble
+  DTypeIsNotComplex _ _ = ()
+
 type family UnsupportedDTypeForDevice (deviceType :: D.DeviceType) (dtype :: D.DType) :: Constraint where
   UnsupportedDTypeForDevice deviceType dtype =
     TypeError

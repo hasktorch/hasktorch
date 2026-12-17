@@ -1,9 +1,11 @@
 {-# LANGUAGE DataKinds #-}
+{-# LANGUAGE FlexibleContexts #-}
 {-# LANGUAGE FlexibleInstances #-}
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE MultiParamTypeClasses #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
+{-# LANGUAGE TypeOperators #-}
 {-# LANGUAGE UndecidableInstances #-}
 
 module Torch.Typed.FactoriesSpec
@@ -12,8 +14,10 @@ module Torch.Typed.FactoriesSpec
 where
 
 import Data.Proxy
-import Test.Hspec (Spec, describe, it)
+import GHC.TypeLits
+import Test.Hspec (Spec, describe, it, shouldBe)
 import Test.QuickCheck ()
+import qualified Torch.Tensor as D
 import Torch.Typed
 import Torch.Typed.AuxiliarySpec
 
@@ -54,6 +58,44 @@ instance
       t <- randn :: IO (Tensor device dtype shape)
       checkDynamicTensorAttributes t
 
+data ArangeSpec = ArangeSpec
+
+instance
+  ( KnownNat start,
+    KnownNat end,
+    KnownNat step,
+    start <= end,
+    1 <= step,
+    len ~ ArangeLength start end step,
+    TensorOptions '[len] dtype device,
+    DTypeIsNotBool device dtype,
+    DTypeIsNotComplex device dtype
+  ) =>
+  Apply' ArangeSpec ((Proxy device, (Proxy dtype, (Proxy start, Proxy end, Proxy step))), IO ()) (IO ())
+  where
+  apply' ArangeSpec (_, agg) =
+    agg >> do
+      let t = arange @start @end @step :: Tensor device dtype '[len]
+      checkDynamicTensorAttributes t
+      D.asValue (D.toType Int64 (toDynamic (toCPU t)))
+        `shouldBe` [natValI @start, natValI @start + natValI @step .. natValI @end - 1]
+
+data ArangeNaturalsSpec = ArangeNaturalsSpec
+
+instance
+  ( KnownNat n,
+    TensorOptions '[n] dtype device,
+    DTypeIsNotBool device dtype,
+    DTypeIsNotComplex device dtype
+  ) =>
+  Apply' ArangeNaturalsSpec ((Proxy device, (Proxy dtype, Proxy n)), IO ()) (IO ())
+  where
+  apply' ArangeNaturalsSpec (_, agg) =
+    agg >> do
+      let t = arangeNaturals :: Tensor device dtype '[n]
+      checkDynamicTensorAttributes t
+      D.asValue (D.toType Int64 (toDynamic (toCPU t))) `shouldBe` [0 .. natValI @n - 1]
+
 spec :: Spec
 spec = foldMap spec' availableDevices
 
@@ -85,6 +127,28 @@ spec' device =
       it "rand" $ dispatch RandSpec
       it "randn" $ dispatch RandnSpec
     describe "advanced factories" $ do
+      it "arange" $ do
+        let bounds =
+              hzip3
+                (Proxy @0 :. Proxy @2 :. Proxy @3 :. Proxy @4 :. HNil)
+                (Proxy @10 :. Proxy @10 :. Proxy @4 :. Proxy @4 :. HNil)
+                (Proxy @5 :. Proxy @3 :. Proxy @7 :. Proxy @1 :. HNil)
+        case device of
+          Device {deviceType = CPU, deviceIndex = 0} ->
+            hfoldrM @IO ArangeSpec () (hattach cpu (hproduct (withHalf standardDTypes) bounds))
+          Device {deviceType = CUDA, deviceIndex = 0} ->
+            hfoldrM @IO ArangeSpec () (hattach cuda0 (hproduct (withHalf standardDTypes) bounds))
+          Device {deviceType = MPS, deviceIndex = 0} ->
+            hfoldrM @IO ArangeSpec () (hattach mps (hproduct mpsDTypes bounds))
+      it "arangeNaturals" $ do
+        let sizes = Proxy @0 :. Proxy @1 :. Proxy @4 :. HNil
+        case device of
+          Device {deviceType = CPU, deviceIndex = 0} ->
+            hfoldrM @IO ArangeNaturalsSpec () (hattach cpu (hproduct (withHalf standardDTypes) sizes))
+          Device {deviceType = CUDA, deviceIndex = 0} ->
+            hfoldrM @IO ArangeNaturalsSpec () (hattach cuda0 (hproduct (withHalf standardDTypes) sizes))
+          Device {deviceType = MPS, deviceIndex = 0} ->
+            hfoldrM @IO ArangeNaturalsSpec () (hattach mps (hproduct mpsDTypes sizes))
       it "linspace" $ case device of
         Device {deviceType = CPU, deviceIndex = 0} -> do
           let t = linspace @3 @'( 'CPU, 0) (1 :: Int) (3 :: Int)

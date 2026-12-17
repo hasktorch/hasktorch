@@ -15,11 +15,14 @@ module Torch.Typed.FunctionalSpec2
   )
 where
 
+import Data.Maybe (fromJust)
 import Data.Proxy
+import GHC.Exts (fromList)
 import GHC.TypeLits
-import Test.Hspec (Spec, before_, describe, it)
+import Test.Hspec (Spec, before_, describe, it, shouldBe)
 import Test.QuickCheck ()
 import Torch.Internal.Managed.Type.Context (get_manual_seed)
+import qualified Torch.Tensor as D
 import Torch.Typed
 import Torch.Typed.AuxiliarySpec
 import Prelude hiding
@@ -519,6 +522,119 @@ instance
           nhx = gruCell wi wh bi bh hx input
       checkDynamicTensorAttributes nhx
 
+data IndexedUpdateSpec
+  = IndexAddSpec
+  | IndexCopySpec
+  | IndexFillSpec
+  | IndexReduceSpec
+  | ScatterAddSpec
+  | ScatterReduceSpec
+
+instance
+  ( TensorOptions shape dtype device,
+    TensorOptions source dtype device,
+    TensorOptions shape 'Int64 device,
+    TensorOptions '[2] 'Int64 device,
+    TensorOptions '[2] 'Int32 device,
+    source ~ IndexSelectDim 0 shape 2,
+    ScatterDim 0 shape shape,
+    DTypeIsNotBool device dtype,
+    DTypeIsNotComplex device dtype
+  ) =>
+  Apply' IndexedUpdateSpec ((Proxy device, (Proxy dtype, Proxy shape)), IO ()) (IO ())
+  where
+  apply' IndexAddSpec (_, agg) =
+    agg >> do
+      let index = arangeNaturals @2 @'Int64 @device
+          index' = arangeNaturals @2 @'Int32 @device
+          source = ones @source @dtype @device
+          input = ones @shape @dtype @device
+      checkDynamicTensorAttributes $ indexAdd @0 index source input
+      checkDynamicTensorAttributes $ indexAdd @0 index' source input
+      checkDynamicTensorAttributes $ indexAddWithAlpha @0 (2 :: Int) index source input
+  apply' IndexCopySpec (_, agg) =
+    agg >> do
+      let index = arangeNaturals @2 @'Int64 @device
+          source = ones @source @dtype @device
+          input = ones @shape @dtype @device
+      checkDynamicTensorAttributes $ indexCopy @0 index source input
+  apply' IndexFillSpec (_, agg) =
+    agg >> do
+      let index = arangeNaturals @2 @'Int64 @device
+          input = ones @shape @dtype @device
+      checkDynamicTensorAttributes $ indexFill @0 index (2 :: Int) input
+  apply' IndexReduceSpec (_, agg) =
+    agg >> do
+      let index = arangeNaturals @2 @'Int64 @device
+          index' = arangeNaturals @2 @'Int32 @device
+          source = ones @source @dtype @device
+          input = ones @shape @dtype @device
+      checkDynamicTensorAttributes $ indexReduce @0 IndexedSum IncludeSelf index source input
+      checkDynamicTensorAttributes $ indexReduce @0 IndexedSum ExcludeSelf index' source input
+      checkDynamicTensorAttributes $ indexReduce @0 IndexedProd IncludeSelf index source input
+      checkDynamicTensorAttributes $ indexReduce @0 IndexedMean ExcludeSelf index source input
+      checkDynamicTensorAttributes $ indexReduce @0 IndexedMax IncludeSelf index' source input
+      checkDynamicTensorAttributes $ indexReduce @0 IndexedMin ExcludeSelf index' source input
+  apply' ScatterAddSpec (_, agg) =
+    agg >> do
+      let index = zeros @shape @'Int64 @device
+          source = ones @shape @dtype @device
+          input = ones @shape @dtype @device
+      checkDynamicTensorAttributes $ scatterAdd @0 index source input
+  apply' ScatterReduceSpec (_, agg) =
+    agg >> do
+      let index = zeros @shape @'Int64 @device
+          source = ones @shape @dtype @device
+          input = ones @shape @dtype @device
+      checkDynamicTensorAttributes $ scatterReduce @0 IndexedSum IncludeSelf index source input
+      checkDynamicTensorAttributes $ scatterReduce @0 IndexedProd ExcludeSelf index source input
+      checkDynamicTensorAttributes $ scatterReduce @0 IndexedMean IncludeSelf index source input
+      checkDynamicTensorAttributes $ scatterReduce @0 IndexedMax ExcludeSelf index source input
+      checkDynamicTensorAttributes $ scatterReduce @0 IndexedMin IncludeSelf index source input
+
+indexedUpdateValuesSpec :: forall device. KnownDevice device => Proxy device -> Spec
+indexedUpdateValuesSpec _ = do
+  let input = zeros :: Tensor device 'Float '[2, 2]
+      source = fromJust (fromList [[-1, -3, -5], [-2, -4, -6]]) :: Tensor device 'Float '[2, 3]
+      columns = fromJust (fromList [0, 0, 1]) :: Tensor device 'Int64 '[3]
+      destinations = fromJust (fromList [[0, 0, 1], [1, 0, 1]]) :: Tensor device 'Int64 '[2, 3]
+      values :: Tensor device 'Float shape -> [Float]
+      values = D.asValue . D.reshape [-1] . toDynamic . toCPU
+  it "indexAdd accumulates repeated columns and supports a multiplier" $ do
+    values (indexAdd @1 columns source input) `shouldBe` [-4, -5, -6, -6]
+    values (indexAddWithAlpha @1 (0.5 :: Float) columns source input) `shouldBe` [-2, -2.5, -3, -3]
+  it "indexCopy replaces selected rows in index order" $ do
+    let rows = fromJust (fromList [2, 0]) :: Tensor device 'Int64 '[2]
+    values (indexCopy @0 rows source (zeros @'[3, 3])) `shouldBe` [-2, -4, -6, 0, 0, 0, -1, -3, -5]
+  it "indexFill fills complete columns" $ do
+    let index = arangeNaturals @2 @'Int64 @device
+    values (indexFill @1 index (5 :: Float) source) `shouldBe` [5, 5, -5, 5, 5, -6]
+  it "indexReduce excludes the initial value only at updated rows" $ do
+    let rows = fromJust (fromList [1, 1]) :: Tensor device 'Int64 '[2]
+        target = full (-8 :: Float) :: Tensor device 'Float '[2, 3]
+    values (indexReduce @0 IndexedMean ExcludeSelf rows source target) `shouldBe` [-8, -8, -8, -1.5, -3.5, -5.5]
+    values (indexReduce @0 IndexedSum ExcludeSelf rows source target) `shouldBe` [-8, -8, -8, -3, -7, -11]
+    values (indexReduce @0 IndexedSum IncludeSelf rows source target) `shouldBe` [-8, -8, -8, -11, -15, -19]
+  it "scatterAdd and scatterReduce accept a smaller source outside the scatter dimension" $ do
+    let target = ones :: Tensor device 'Float '[3, 2]
+    values (scatterAdd @1 destinations source target) `shouldBe` [-3, -4, -3, -7, 1, 1]
+    values (scatterReduce @1 IndexedMax ExcludeSelf destinations source target) `shouldBe` [-1, -5, -4, -2, 1, 1]
+    values (scatterReduce @1 IndexedMax IncludeSelf destinations source target) `shouldBe` values target
+
+indexedUpdateCPUValuesSpec :: Spec
+indexedUpdateCPUValuesSpec = do
+  let index = arangeNaturals @2 @'Int32 @'( 'CPU, 0)
+  it "indexAddWithAlpha supports Int32 indices and integral multipliers" $ do
+    let added = indexAddWithAlpha @0 (3 :: Int) index ones (ones @'[3] @'Int64)
+    D.asValue (toDynamic added) `shouldBe` [4, 4, 1 :: Int]
+  it "indexReduce supports Int32 indices and integral tensors" $ do
+    let reduced = indexReduce @0 IndexedMin ExcludeSelf index ones (zeros @'[3] @'Double)
+        reducedIntegral = indexReduce @0 IndexedMax IncludeSelf index (full (5 :: Int)) (arangeNaturals @3 @'Int64)
+        summed = indexReduce @0 IndexedSum ExcludeSelf index (full (5 :: Int)) (arangeNaturals @3 @'Int64)
+    D.asValue (toDynamic reduced) `shouldBe` [1, 1, 0 :: Double]
+    D.asValue (toDynamic reducedIntegral) `shouldBe` [5, 5, 2 :: Int]
+    D.asValue (toDynamic summed) `shouldBe` [5, 5, 2 :: Int]
+
 spec :: Spec
 spec = before_ printSeed $ do
   foldMap spec' availableDevices
@@ -739,3 +855,24 @@ spec' device =
             hfoldrM @IO GruCellSpec () (hattach cuda0 (hproduct standardFloatingPointDTypes sizes))
           Device {deviceType = MPS, deviceIndex = 0} ->
             hfoldrM @IO GruCellSpec () (hattach mps (hproduct mpsFloatingPointDTypes sizes))
+
+    describe "indexed updates" $ do
+      let dispatch indexedUpdateSpec = case device of
+            Device {deviceType = CPU, deviceIndex = 0} ->
+              hfoldrM @IO indexedUpdateSpec () (hattach cpu (hproduct standardDTypes standardShapes))
+            Device {deviceType = CUDA, deviceIndex = 0} ->
+              hfoldrM @IO indexedUpdateSpec () (hattach cuda0 (hproduct standardFloatingPointDTypes standardShapes))
+            Device {deviceType = MPS, deviceIndex = 0} ->
+              hfoldrM @IO indexedUpdateSpec () (hattach mps (hproduct mpsFloatingPointDTypes standardShapes))
+      it "indexAdd" $ dispatch IndexAddSpec
+      it "indexCopy" $ dispatch IndexCopySpec
+      it "indexFill" $ dispatch IndexFillSpec
+      it "indexReduce" $ dispatch IndexReduceSpec
+      it "scatterAdd" $ dispatch ScatterAddSpec
+      it "scatterReduce" $ dispatch ScatterReduceSpec
+      describe "values" $ case device of
+        Device {deviceType = CPU, deviceIndex = 0} -> do
+          indexedUpdateValuesSpec cpu
+          indexedUpdateCPUValuesSpec
+        Device {deviceType = CUDA, deviceIndex = 0} -> indexedUpdateValuesSpec cuda0
+        Device {deviceType = MPS, deviceIndex = 0} -> indexedUpdateValuesSpec mps

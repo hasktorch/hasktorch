@@ -140,6 +140,52 @@ randint low high =
           $ D.defaultOpts
       )
 
+type ArangeLength (start :: Nat) (end :: Nat) (step :: Nat) = Div (end - start + step - 1) step
+
+-- | The values from @start@ up to, but excluding, @end@ in steps of @step@.
+--
+-- >>> D.asValue (toDynamic (arange @2 @10 @3 @'D.Int64 @'( 'D.CPU, 0))) :: [Int]
+-- [2,5,8]
+arange ::
+  forall start end step dtype device len.
+  ( KnownNat start,
+    KnownNat end,
+    KnownNat step,
+    start <= end,
+    1 <= step,
+    len ~ ArangeLength start end step,
+    TensorOptions '[len] dtype device,
+    DTypeIsNotBool device dtype,
+    DTypeIsNotComplex device dtype
+  ) =>
+  -- | output
+  Tensor device dtype '[len]
+arange =
+  UnsafeMkTensor $
+    D.arange
+      (natValI @start)
+      (natValI @end)
+      (natValI @step)
+      ( D.withDevice (optionsRuntimeDevice @'[len] @dtype @device)
+          . D.withDType (optionsRuntimeDType @'[len] @dtype @device)
+          $ D.defaultOpts
+      )
+
+-- | The values from zero to @n - 1@.
+--
+-- >>> D.asValue (toDynamic (arangeNaturals @4 @'D.Int64 @'( 'D.CPU, 0))) :: [Int]
+-- [0,1,2,3]
+arangeNaturals ::
+  forall n dtype device.
+  ( KnownNat n,
+    TensorOptions '[n] dtype device,
+    DTypeIsNotBool device dtype,
+    DTypeIsNotComplex device dtype
+  ) =>
+  -- | output
+  Tensor device dtype '[n]
+arangeNaturals = arange @0 @n @1
+
 -- | linspace
 -- >>> dtype &&& shape &&& (\t' -> D.asValue (toDynamic t') :: [Float]) $ linspace @7 @'( 'D.CPU, 0) 0 3
 -- (Float,([7],[0.0,0.5,1.0,1.5,2.0,2.5,3.0]))
