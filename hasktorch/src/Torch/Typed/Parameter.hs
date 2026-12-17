@@ -189,6 +189,10 @@ instance Parameterized Double where
   flattenParameters _ = HNil
   replaceParameters = const
 
+instance GParameterized (Rep (a, b)) => Parameterized (a, b)
+
+instance GParameterized (Rep (a, b, c)) => Parameterized (a, b, c)
+
 instance Parameterized (HList '[]) where
   type Parameters (HList '[]) = '[]
   flattenParameters _ = HNil
