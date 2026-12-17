@@ -61,6 +61,7 @@ library
                     , Torch.Typed
                     , Torch.Typed.Auxiliary
                     , Torch.Typed.Factories
+                    , Torch.Typed.Initializers
                     , Torch.Typed.Functional
                     , Torch.Typed.Random
                     , Torch.Typed.NN
@@ -180,6 +181,7 @@ test-suite spec
                     , Torch.Typed.TensorSpec0
                     , Torch.Typed.TensorSpec1
                     , Torch.Typed.FactoriesSpec
+                    , Torch.Typed.InitializersSpec
                     , Torch.Typed.RandomSpec
                     , Torch.Typed.FunctionalSpec0
                     , Torch.Typed.FunctionalSpec1

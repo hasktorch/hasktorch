@@ -51,6 +51,7 @@ import qualified Torch.Tensor as D
 import qualified Torch.TensorFactories as D
 import Torch.Typed.Factories
 import Torch.Typed.Functional hiding (sqrt)
+import Torch.Typed.Initializers (orthogonal, xavierUniform)
 import Torch.Typed.NN.Dropout
 import Torch.Typed.NN.Recurrent.Auxiliary
 import Torch.Typed.Parameter
@@ -124,6 +125,9 @@ instance Parameterized (GRULayer inputSize hiddenSize 'Bidirectional dtype devic
   replaceParameters _ (wi :. wh :. bi :. bh :. wi' :. wh' :. bi' :. bh' :. HNil) =
     GRUBidirectionalLayer wi wh bi bh wi' wh' bi' bh'
 
+-- Xavier uniform input weights, orthogonal recurrent weights and zero biases,
+-- as in Keras, see
+-- https://discuss.pytorch.org/t/initializing-rnn-gru-and-gru-correctly/23605
 instance
   ( RandDTypeIsValid device dtype,
     KnownNat inputSize,
@@ -137,8 +141,8 @@ instance
   where
   sample _ =
     GRUUnidirectionalLayer
-      <$> (makeIndependent =<< xavierUniformGRU)
-      <*> (makeIndependent =<< xavierUniformGRU)
+      <$> (makeIndependent =<< xavierUniform (5.0 / 3))
+      <*> (makeIndependent =<< orthogonal 1.0)
       <*> (makeIndependent =<< pure zeros)
       <*> (makeIndependent =<< pure zeros)
 
@@ -155,12 +159,12 @@ instance
   where
   sample _ =
     GRUBidirectionalLayer
-      <$> (makeIndependent =<< xavierUniformGRU)
-      <*> (makeIndependent =<< xavierUniformGRU)
+      <$> (makeIndependent =<< xavierUniform (5.0 / 3))
+      <*> (makeIndependent =<< orthogonal 1.0)
       <*> (makeIndependent =<< pure zeros)
       <*> (makeIndependent =<< pure zeros)
-      <*> (makeIndependent =<< xavierUniformGRU)
-      <*> (makeIndependent =<< xavierUniformGRU)
+      <*> (makeIndependent =<< xavierUniform (5.0 / 3))
+      <*> (makeIndependent =<< orthogonal 1.0)
       <*> (makeIndependent =<< pure zeros)
       <*> (makeIndependent =<< pure zeros)
 
@@ -366,29 +370,6 @@ instance
       )
   ) =>
   Parameterized (GRU inputSize hiddenSize numLayers directionality dtype device)
-
--- TODO: when we have cannonical initializers do this correctly:
--- https://github.com/pytorch/pytorch/issues/9221
--- https://discuss.pytorch.org/t/initializing-rnn-gru-and-gru-correctly/23605
-
--- | Helper to do xavier uniform initializations on weight matrices and
--- orthagonal initializations for the gates. (When implemented.)
-xavierUniformGRU ::
-  forall device dtype hiddenSize featureSize.
-  ( KnownDType dtype,
-    KnownNat hiddenSize,
-    KnownNat featureSize,
-    KnownDevice device,
-    RandDTypeIsValid device dtype
-  ) =>
-  IO (Tensor device dtype '[3 * hiddenSize, featureSize])
-xavierUniformGRU = do
-  init <- randn :: IO (Tensor device dtype '[3 * hiddenSize, featureSize])
-  UnsafeMkTensor
-    <$> xavierUniformFIXME
-      (toDynamic init)
-      (5.0 / 3)
-      (shape @device @dtype @'[3 * hiddenSize, featureSize] init)
 
 instance
   ( KnownDType dtype,
