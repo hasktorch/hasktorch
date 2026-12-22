@@ -17,9 +17,10 @@ where
 
 import Data.Proxy
 import GHC.TypeLits
-import Test.Hspec (Spec, before_, describe, it)
+import Test.Hspec (Spec, before_, describe, it, shouldBe)
 import Test.QuickCheck ()
 import Torch.Internal.Managed.Type.Context (get_manual_seed)
+import qualified Torch.Tensor as D
 import Torch.Typed
 import Torch.Typed.AuxiliarySpec
 import Prelude hiding
@@ -688,10 +689,25 @@ spec' device =
         it "allDim" $ dispatch AllPrimeSpec
         it "anyDim" $ dispatch AnyPrimeSpec
 
-    describe "pooling" $
+    describe "pooling" $ do
       it "maxPool2d" $ do
         let c = maxPool2d @'(1, 1) @'(1, 1) @'(0, 0) (ones :: CPUTensor 'Float '[1, 3, 4, 5])
         checkDynamicTensorAttributes c
+      it "avgPool2d" $ do
+        let t = reshape @'[1, 1, 2, 6] (UnsafeMkTensor (D.asTensor [1 .. 12 :: Float]) :: CPUTensor 'Float '[12])
+            c = avgPool2d @'(2, 3) @'(2, 3) @'(0, 0) t
+        checkDynamicTensorAttributes c
+        D.asValue (toDynamic c) `shouldBe` [[[[5, 8 :: Float]]]]
+      it "avgPool2d with padding" $ do
+        let t = UnsafeMkTensor (D.asTensor [[[[4, 8], [12, 16 :: Float]]]]) :: CPUTensor 'Float '[1, 1, 2, 2]
+            c = avgPool2d @'(2, 2) @'(2, 2) @'(1, 1) t
+        checkDynamicTensorAttributes c
+        D.asValue (toDynamic c) `shouldBe` [[[[1, 2], [3, 4 :: Float]]]]
+      it "avgPool3d" $ do
+        let t = reshape @'[1, 1, 2, 2, 4] (UnsafeMkTensor (D.asTensor [1 .. 16 :: Float]) :: CPUTensor 'Float '[16])
+            c = avgPool3d @'(2, 2, 2) @'(2, 2, 2) @'(0, 0, 0) t
+        checkDynamicTensorAttributes c
+        D.asValue (toDynamic c) `shouldBe` [[[[[7.5, 9.5 :: Float]]]]]
 
     describe "sorting" $
       it "topk" $ do

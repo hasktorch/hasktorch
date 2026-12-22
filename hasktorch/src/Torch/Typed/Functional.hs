@@ -5992,15 +5992,14 @@ avgPool2d ::
   Tensor device dtype '[batchSize, channelSize, outputSize0, outputSize1]
 avgPool2d input =
   unsafePerformIO $
-    ATen.cast7
-      ATen.Managed.avg_pool2d_tlllbbl
+    ATen.cast6
+      ATen.Managed.avg_pool2d_tlllbb
       input
       ([natValI @(Torch.Typed.Auxiliary.Fst kernelSize), natValI @(Torch.Typed.Auxiliary.Snd kernelSize)] :: [Int])
       ([natValI @(Torch.Typed.Auxiliary.Fst stride), natValI @(Torch.Typed.Auxiliary.Snd stride)] :: [Int])
       ([natValI @(Torch.Typed.Auxiliary.Fst padding), natValI @(Torch.Typed.Auxiliary.Snd padding)] :: [Int])
       False
       True
-      (1 :: Int)
 
 -- | averaged 3-D pooling
 -- TODO: probably only defined for floating point tensors, or maybe numeric type is lifted?
@@ -6052,8 +6051,8 @@ avgPool3d ::
   Tensor device dtype '[batchSize, channelSize, outputSize0, outputSize1, outputSize2]
 avgPool3d input =
   unsafePerformIO $
-    ATen.cast7
-      ATen.Managed.avg_pool3d_tlllbbl
+    ATen.cast6
+      ATen.Managed.avg_pool3d_tlllbb
       input
       ( [ natValI @(Fst3 kernelSize),
           natValI @(Snd3 kernelSize),
@@ -6065,7 +6064,6 @@ avgPool3d input =
       ([natValI @(Fst3 padding), natValI @(Snd3 padding), natValI @(Trd3 padding)] :: [Int])
       False
       True
-      (1 :: Int)
 
 -- fractional_max_pool2d :: Tensor device dtype shape -> (Int,Int) -> (Int,Int) -> Tensor device dtype shape -> (Tensor device dtype shape,Tensor device dtype shape)
 -- fractional_max_pool2d _input _kernel_size _output_size _random_samples = unsafePerformIO $ (ATen.cast4 ATen.Managed.fractional_max_pool2d_tllt) _input _kernel_size _output_size _random_samples
