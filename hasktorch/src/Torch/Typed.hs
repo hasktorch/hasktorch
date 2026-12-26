@@ -19,6 +19,8 @@ module Torch.Typed
     Torch.Device.DeviceType (..),
     Torch.DType.DType (..),
     Torch.Scalar.Scalar (..),
+    Torch.Functional.IncludeSelf (..),
+    Torch.Functional.IndexedReduction (..),
     Torch.Functional.Reduction (..),
     Torch.Functional.Tri (..),
   )
@@ -27,7 +29,7 @@ where
 import Torch.DType (DType (..))
 import Torch.Data
 import Torch.Device (Device (..), DeviceType (..))
-import Torch.Functional (Reduction (..), Tri (..))
+import Torch.Functional (IncludeSelf (..), IndexedReduction (..), Reduction (..), Tri (..))
 import Torch.HList
 import Torch.Scalar (Scalar (..))
 import Torch.Typed.Autograd

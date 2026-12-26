@@ -527,7 +527,6 @@ transformerLM ::
     device.
   ( All KnownNat '[paddingIdx, embedDim, seqLen, batchSize],
     paddingIdx + 1 <= numEmbeds,
-    1 <= seqLen,
     HFoldrM
       IO
       (FoldLayers batchSize seqLen dtype device)
@@ -535,7 +534,6 @@ transformerLM ::
       (HReplicateR numAttnLayers (TransformerLayer embedDim embedDim embedDim numHeads ffnDim dtype device))
       (Tensor device dtype '[batchSize, seqLen, embedDim]),
     BasicArithmeticDTypeIsValid device dtype,
-    ComparisonDTypeIsValid device dtype,
     ComparisonDTypeIsValid device 'D.Int64,
     KnownDType dtype,
     KnownDevice device
@@ -549,9 +547,7 @@ transformerLM TransformerLM {..} train xTokens = do
       positions =
         expand @'[batchSize, seqLen, embedDim] True
           . embed tPosEmbedding
-          . Torch.Typed.Tensor.toDType @D.Int64
-          . linspace @seqLen (0 :: Int)
-          $ natValI @(seqLen - 1)
+          $ arangeNaturals @seqLen
   x' <- dropoutForward tDropout train (x `add` positions)
   let attentionMask =
         unsqueeze @0
@@ -568,7 +564,6 @@ transformerLM TransformerLM {..} train xTokens = do
 instance
   ( All KnownNat '[paddingIdx, embedDim, seqLen, batchSize],
     paddingIdx + 1 <= numEmbeds,
-    1 <= seqLen,
     HFoldrM
       IO
       (FoldLayers batchSize seqLen dtype device)
@@ -576,7 +571,6 @@ instance
       (HReplicateR numAttnLayers (TransformerLayer embedDim embedDim embedDim numHeads ffnDim dtype device))
       (Tensor device dtype '[batchSize, seqLen, embedDim]),
     BasicArithmeticDTypeIsValid device dtype,
-    ComparisonDTypeIsValid device dtype,
     ComparisonDTypeIsValid device 'D.Int64,
     KnownDType dtype,
     KnownDevice device
@@ -589,8 +583,6 @@ instance
 sinusoidal ::
   forall numEmbeds embedDim device.
   ( All KnownNat '[numEmbeds, embedDim],
-    1 <= numEmbeds,
-    1 <= Div embedDim 2,
     (Div embedDim 2 * 2) ~ embedDim,
     StandardFloatingPointDTypeValidation device 'D.Float,
     BasicArithmeticDTypeIsValid device 'D.Float,
@@ -600,13 +592,11 @@ sinusoidal ::
 sinusoidal =
   let positions =
         unsqueeze @1
-          . linspace @numEmbeds (0 :: Int)
-          $ natValI @(numEmbeds - 1)
+          $ arangeNaturals @numEmbeds @'D.Float
       scalingFactors =
         exp
           . mulScalar (- log (10000 :: Double) / (fromInteger . natVal $ Proxy @(Div embedDim 2)))
-          . linspace @(Div embedDim 2) (0 :: Int)
-          $ natValI @((Div embedDim 2) - 1)
+          $ arangeNaturals @(Div embedDim 2) @'D.Float
       radians = mul positions scalingFactors
       weights = stack @2 (sin radians :. cos radians :. HNil)
    in reshape weights
@@ -614,7 +604,6 @@ sinusoidal =
 instance
   ( paddingIdx <= numEmbeds,
     1 <= numEmbeds - paddingIdx,
-    1 <= Div embedDim 2,
     (((numEmbeds - paddingIdx) - 1) + (1 + paddingIdx)) ~ numEmbeds,
     (Div embedDim 2 * 2) ~ embedDim,
     All KnownNat '[ffnDim, paddingIdx, numEmbeds, embedDim],

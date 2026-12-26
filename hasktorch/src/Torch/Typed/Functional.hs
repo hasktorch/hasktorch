@@ -39,11 +39,14 @@ import System.IO.Unsafe
 import qualified Torch.DType as D
 import qualified Torch.Device as D
 import Torch.Functional
-  ( Reduction (..),
+  ( IncludeSelf,
+    IndexedReduction,
+    Reduction (..),
     Tri (..),
     isUpper,
     kOne,
   )
+import qualified Torch.Functional as D (indexAddWithAlpha, indexCopy, indexFill, indexReduce, scatterAdd, scatterReduce)
 import Torch.HList
 import qualified Torch.Internal.Cast as ATen
 import qualified Torch.Internal.Class as ATen
@@ -3332,9 +3335,6 @@ fullLike fillValue input =
 -- index :: Tensor device dtype shape -> [Tensor device dtype shape] -> Tensor device dtype shape
 -- index _input _indices = unsafePerformIO $ (ATen.cast2 ATen.Managed.index_tl) _input _indices
 
--- index_copy :: Tensor device dtype shape -> Int -> Tensor device dtype shape -> Tensor device dtype shape -> Tensor device dtype shape
--- index_copy _input _dim _index _source = unsafePerformIO $ (ATen.cast4 ATen.Managed.index_copy_tltt) _input _dim _index _source
-
 -- index_put :: Tensor device dtype shape -> [Tensor device dtype shape] -> Tensor device dtype shape -> Bool -> Tensor device dtype shape
 -- index_put _input _indices _values _accumulate = unsafePerformIO $ (ATen.cast4 ATen.Managed.index_put_tltb) _input _indices _values _accumulate
 
@@ -5048,12 +5048,6 @@ gruCell wi wh bi bh hx input =
 -- masked_scatter :: Tensor device dtype shape -> Tensor device dtype shape -> Tensor device dtype shape -> Tensor device dtype shape
 -- masked_scatter _input _mask _source = unsafePerformIO $ (ATen.cast3 ATen.Managed.masked_scatter_ttt) _input _mask _source
 
--- index_add :: Tensor device dtype shape -> Int -> Tensor device dtype shape -> Tensor device dtype shape -> Tensor device dtype shape
--- index_add _input _dim _index _source = unsafePerformIO $ (ATen.cast4 ATen.Managed.index_add_tltt) _input _dim _index _source
-
--- scatter_add :: Tensor device dtype shape -> Int -> Tensor device dtype shape -> Tensor device dtype shape -> Tensor device dtype shape
--- scatter_add _input _dim _index _src = unsafePerformIO $ (ATen.cast4 ATen.Managed.scatter_add_tltt) _input _dim _index _src
-
 -- addbmm :: Tensor device dtype shape -> Tensor device dtype shape -> Tensor device dtype shape -> Float -> Float -> Tensor device dtype shape
 -- addbmm _input _batch1 _batch2 _beta _alpha = unsafePerformIO $ (ATen.cast5 ATen.Managed.addbmm_tttss) _input _batch1 _batch2 _beta _alpha
 
@@ -5198,6 +5192,154 @@ gatherDim ::
   -- | output
   Tensor device dtype shape'
 gatherDim index input = unsafePerformIO $ ATen.cast4 ATen.Managed.gather_tltb input (natValI @dim) index False
+
+type family IndexDTypeIsValid (dtype :: D.DType) :: Constraint where
+  IndexDTypeIsValid 'D.Int32 = ()
+  IndexDTypeIsValid 'D.Int64 = ()
+  IndexDTypeIsValid dtype = TypeError (Text "Expected Int32 or Int64 indices, got " :<>: ShowType dtype)
+
+-- | Add source slices to the input along @dim@. Repeated indices accumulate.
+--
+-- >>> input = zeros :: CPUTensor 'D.Float '[3]
+-- >>> indices = fromJust [1, 1] :: CPUTensor 'D.Int64 '[2]
+-- >>> D.asValue (toDynamic (indexAdd @0 indices ones input)) :: [Float]
+-- [0.0,2.0,0.0]
+indexAdd ::
+  forall dim shape k indexDType dtype device.
+  (KnownNat dim, IndexDTypeIsValid indexDType) =>
+  -- | destination indices
+  Tensor device indexDType '[k] ->
+  -- | source
+  Tensor device dtype (IndexSelectDim dim shape k) ->
+  -- | input
+  Tensor device dtype shape ->
+  -- | output
+  Tensor device dtype shape
+indexAdd = indexAddWithAlpha @dim (1 :: Int)
+
+-- | Like 'indexAdd', scaling the source by @alpha@. For integral tensors
+-- @alpha@ is truncated toward zero.
+indexAddWithAlpha ::
+  forall dim shape k indexDType dtype device a.
+  (KnownNat dim, IndexDTypeIsValid indexDType, D.Scalar a) =>
+  -- | alpha
+  a ->
+  -- | destination indices
+  Tensor device indexDType '[k] ->
+  -- | source
+  Tensor device dtype (IndexSelectDim dim shape k) ->
+  -- | input
+  Tensor device dtype shape ->
+  -- | output
+  Tensor device dtype shape
+indexAddWithAlpha alpha index source input =
+  UnsafeMkTensor $ D.indexAddWithAlpha (natValI @dim) alpha (toDynamic index) (toDynamic source) (toDynamic input)
+
+-- | Copy source slices into the input along @dim@. Repeated indices make the
+-- result nondeterministic.
+indexCopy ::
+  forall dim shape k dtype device.
+  KnownNat dim =>
+  -- | destination indices
+  Tensor device 'D.Int64 '[k] ->
+  -- | source
+  Tensor device dtype (IndexSelectDim dim shape k) ->
+  -- | input
+  Tensor device dtype shape ->
+  -- | output
+  Tensor device dtype shape
+indexCopy index source input =
+  UnsafeMkTensor $ D.indexCopy (natValI @dim) (toDynamic index) (toDynamic source) (toDynamic input)
+
+-- | Fill the slices selected along @dim@ with a scalar.
+--
+-- >>> input = zeros :: CPUTensor 'D.Float '[3]
+-- >>> indices = arangeNaturals @2 @'D.Int64 @'( 'D.CPU, 0)
+-- >>> D.asValue (toDynamic (indexFill @0 indices (5 :: Float) input)) :: [Float]
+-- [5.0,5.0,0.0]
+indexFill ::
+  forall dim shape k dtype device a.
+  (KnownNat dim, DimOutOfBoundCheck shape dim, D.Scalar a) =>
+  -- | destination indices
+  Tensor device 'D.Int64 '[k] ->
+  -- | fill value
+  a ->
+  -- | input
+  Tensor device dtype shape ->
+  -- | output
+  Tensor device dtype shape
+indexFill index value input =
+  UnsafeMkTensor $ D.indexFill (natValI @dim) (toDynamic index) value (toDynamic input)
+
+-- | Reduce source slices into the input along @dim@.
+indexReduce ::
+  forall dim shape k indexDType dtype device.
+  ( KnownNat dim,
+    IndexDTypeIsValid indexDType,
+    DTypeIsNotBool device dtype,
+    DTypeIsNotComplex device dtype
+  ) =>
+  -- | reduction
+  IndexedReduction ->
+  -- | include self
+  IncludeSelf ->
+  -- | destination indices
+  Tensor device indexDType '[k] ->
+  -- | source
+  Tensor device dtype (IndexSelectDim dim shape k) ->
+  -- | input
+  Tensor device dtype shape ->
+  -- | output
+  Tensor device dtype shape
+indexReduce reduction includeSelf index source input =
+  UnsafeMkTensor $ D.indexReduce (natValI @dim) reduction includeSelf (toDynamic index) (toDynamic source) (toDynamic input)
+
+type family ScatterFits (src :: [Nat]) (shape :: [Nat]) :: Constraint where
+  ScatterFits xs xs = ()
+  ScatterFits (x ': xs) (y ': ys) = (x <= y, ScatterFits xs ys)
+  ScatterFits _ _ = TypeError (Text "Scatter source and input must have the same rank")
+
+type ScatterDim dim shape src =
+  (DimOutOfBoundCheck shape dim, ScatterFits (Remove src dim) (Remove shape dim))
+
+-- | Add source elements to the input along @dim@, using one index per element.
+--
+-- >>> input = zeros :: CPUTensor 'D.Float '[2, 3]
+-- >>> indices = fromJust [[0, 0], [1, 2]] :: CPUTensor 'D.Int64 '[2, 2]
+-- >>> D.asValue (toDynamic (scatterAdd @1 indices ones input)) :: [[Float]]
+-- [[2.0,0.0,0.0],[0.0,1.0,1.0]]
+scatterAdd ::
+  forall dim shape src indexDType dtype device.
+  (KnownNat dim, ScatterDim dim shape src, IndexDTypeIsValid indexDType) =>
+  -- | destination index for each element
+  Tensor device indexDType src ->
+  -- | source
+  Tensor device dtype src ->
+  -- | input
+  Tensor device dtype shape ->
+  -- | output
+  Tensor device dtype shape
+scatterAdd index source input =
+  UnsafeMkTensor $ D.scatterAdd (natValI @dim) (toDynamic index) (toDynamic source) (toDynamic input)
+
+-- | Like 'scatterAdd', with a reduction instead of a sum.
+scatterReduce ::
+  forall dim shape src indexDType dtype device.
+  (KnownNat dim, ScatterDim dim shape src, IndexDTypeIsValid indexDType) =>
+  -- | reduction
+  IndexedReduction ->
+  -- | include self
+  IncludeSelf ->
+  -- | destination index for each element
+  Tensor device indexDType src ->
+  -- | source
+  Tensor device dtype src ->
+  -- | input
+  Tensor device dtype shape ->
+  -- | output
+  Tensor device dtype shape
+scatterReduce reduction includeSelf index source input =
+  UnsafeMkTensor $ D.scatterReduce (natValI @dim) reduction includeSelf (toDynamic index) (toDynamic source) (toDynamic input)
 
 -- addcmul :: Tensor device dtype shape -> Tensor device dtype shape -> Tensor device dtype shape -> Float -> Tensor device dtype shape
 -- addcmul _input _tensor1 _tensor2 _value = unsafePerformIO $ (ATen.cast4 ATen.Managed.addcmul_ttts) _input _tensor1 _tensor2 _value
