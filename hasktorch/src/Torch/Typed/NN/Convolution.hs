@@ -27,6 +27,7 @@ import Torch.NN (HasForward (..), Randomizable (..))
 import Torch.Typed.Auxiliary
 import Torch.Typed.Factories
 import Torch.Typed.Functional
+import Torch.Typed.NN.Initialization
 import Torch.Typed.Parameter
 import Torch.Typed.Tensor
 
@@ -118,7 +119,9 @@ instance
     (Conv1d inputChannelSize outputChannelSize kernelSize dtype device)
   where
   sample Conv1dSpec =
-    Conv1d <$> (makeIndependent =<< randn) <*> (makeIndependent =<< randn)
+    Conv1d
+      <$> (makeIndependent =<< sampleWithFanInOf @'[outputChannelSize, inputChannelSize, kernelSize])
+      <*> (makeIndependent =<< sampleWithFanInOf @'[outputChannelSize, inputChannelSize, kernelSize])
 
 data
   Conv2dSpec
@@ -224,7 +227,9 @@ instance
     (Conv2d inputChannelSize outputChannelSize kernelSize0 kernelSize1 dtype device)
   where
   sample Conv2dSpec =
-    Conv2d <$> (makeIndependent =<< randn) <*> (makeIndependent =<< randn)
+    Conv2d
+      <$> (makeIndependent =<< sampleWithFanInOf @'[outputChannelSize, inputChannelSize, kernelSize0, kernelSize1])
+      <*> (makeIndependent =<< sampleWithFanInOf @'[outputChannelSize, inputChannelSize, kernelSize0, kernelSize1])
 
 data
   Conv3dSpec
@@ -340,7 +345,9 @@ instance
     (Conv3d inputChannelSize outputChannelSize kernelSize0 kernelSize1 kernelSize2 dtype device)
   where
   sample Conv3dSpec =
-    Conv3d <$> (makeIndependent =<< randn) <*> (makeIndependent =<< randn)
+    Conv3d
+      <$> (makeIndependent =<< sampleWithFanInOf @'[outputChannelSize, inputChannelSize, kernelSize0, kernelSize1, kernelSize2])
+      <*> (makeIndependent =<< sampleWithFanInOf @'[outputChannelSize, inputChannelSize, kernelSize0, kernelSize1, kernelSize2])
 
 data
   ConvTranspose1dSpec
@@ -430,7 +437,9 @@ instance
     (ConvTranspose1d inputChannelSize outputChannelSize kernelSize dtype device)
   where
   sample ConvTranspose1dSpec =
-    ConvTranspose1d <$> (makeIndependent =<< randn) <*> (makeIndependent =<< randn)
+    ConvTranspose1d
+      <$> (makeIndependent =<< sampleWithFanInOf @'[inputChannelSize, outputChannelSize, kernelSize])
+      <*> (makeIndependent =<< sampleWithFanInOf @'[inputChannelSize, outputChannelSize, kernelSize])
 
 data
   ConvTranspose2dSpec
@@ -536,7 +545,9 @@ instance
     (ConvTranspose2d inputChannelSize outputChannelSize kernelSize0 kernelSize1 dtype device)
   where
   sample ConvTranspose2dSpec =
-    ConvTranspose2d <$> (makeIndependent =<< randn) <*> (makeIndependent =<< randn)
+    ConvTranspose2d
+      <$> (makeIndependent =<< sampleWithFanInOf @'[inputChannelSize, outputChannelSize, kernelSize0, kernelSize1])
+      <*> (makeIndependent =<< sampleWithFanInOf @'[inputChannelSize, outputChannelSize, kernelSize0, kernelSize1])
 
 data
   ConvTranspose3dSpec
@@ -652,4 +663,6 @@ instance
     (ConvTranspose3d inputChannelSize outputChannelSize kernelSize0 kernelSize1 kernelSize2 dtype device)
   where
   sample ConvTranspose3dSpec =
-    ConvTranspose3d <$> (makeIndependent =<< randn) <*> (makeIndependent =<< randn)
+    ConvTranspose3d
+      <$> (makeIndependent =<< sampleWithFanInOf @'[inputChannelSize, outputChannelSize, kernelSize0, kernelSize1, kernelSize2])
+      <*> (makeIndependent =<< sampleWithFanInOf @'[inputChannelSize, outputChannelSize, kernelSize0, kernelSize1, kernelSize2])

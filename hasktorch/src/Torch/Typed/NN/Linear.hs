@@ -6,6 +6,7 @@
 {-# LANGUAGE PartialTypeSignatures #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# LANGUAGE TypeApplications #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE TypeOperators #-}
 {-# LANGUAGE UndecidableInstances #-}
@@ -22,6 +23,7 @@ import qualified Torch.Device as D
 import Torch.NN (HasForward (..), Randomizable (..))
 import Torch.Typed.Factories
 import Torch.Typed.Functional
+import Torch.Typed.NN.Initialization
 import Torch.Typed.Parameter
 import Torch.Typed.Tensor
 
@@ -80,4 +82,6 @@ instance
     (Linear inputFeatures outputFeatures dtype device)
   where
   sample LinearSpec =
-    Linear <$> (makeIndependent =<< randn) <*> (makeIndependent =<< randn)
+    Linear
+      <$> (makeIndependent =<< sampleWithFanInOf @'[outputFeatures, inputFeatures])
+      <*> (makeIndependent =<< sampleWithFanInOf @'[outputFeatures, inputFeatures])

@@ -73,6 +73,7 @@ library
                     , Torch.Typed.NN.Recurrent.LSTM
                     , Torch.Typed.NN.Recurrent.GRU
                     , Torch.Typed.NN.Transformer
+                    , Torch.Typed.NN.Initialization
                     , Torch.Typed.NN.Linear
                     , Torch.Typed.NN.Dropout
                     , Torch.Typed.NN.Sparse
