@@ -137,7 +137,7 @@ train initModel initOptim forward learningRate ptFile dataPath = do
     trainStep lr forward' init = P.foldM step begin done . enumerateData
       where
         step (model, optim) ((input, target), iter) = do
-          prediction <- forward' model True input
+          prediction <- forward' model True (scalePixels input)
           let trainingLoss = crossEntropyLoss prediction target
           runStep model optim trainingLoss lr
         begin = pure init
@@ -146,7 +146,7 @@ train initModel initOptim forward learningRate ptFile dataPath = do
     evalStep forward' = P.foldM step begin done . enumerateData
       where
         step (org_loss, org_err) ((input, target), _) = do
-          prediction <- forward' input
+          prediction <- forward' (scalePixels input)
           let (loss, err) =
                 ( crossEntropyLoss prediction target,
                   errorCount prediction target
@@ -157,6 +157,9 @@ train initModel initOptim forward learningRate ptFile dataPath = do
             )
         begin = pure (0, 0)
         done = pure
+
+    -- pixels are read as 0 to 255
+    scalePixels = divScalar (255 :: Float)
 
 mkMnist :: String -> IO (MNIST IO device batchSize, MNIST IO device batchSize)
 mkMnist dataPath = do

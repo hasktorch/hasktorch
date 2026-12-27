@@ -93,7 +93,7 @@ train' ::
   _ => String -> 
   IO ()
 train' dataPath = do
-  let learningRate = 0.1
+  let learningRate = 0.001
   manual_seed_L 123
   initModel <- sample (CNNSpec @'Float @device)
   let initOptim = mkAdam 0 0.9 0.999 (flattenParameters initModel)

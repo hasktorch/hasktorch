@@ -136,7 +136,7 @@ train' ::
   IO ()
 train' dataPath = do
   let dropoutProb = 0.5
-      learningRate = 0.1
+      learningRate = 0.001
   manual_seed_L 123
   initModel <-
     sample
