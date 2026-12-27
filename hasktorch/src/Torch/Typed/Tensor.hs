@@ -147,6 +147,9 @@ instance (KnownNat n) => KnownDevice '( 'D.CUDA, n) where
 instance (KnownNat n) => KnownDevice '( 'D.MPS, n) where
   deviceVal = D.Device D.MPS (natValInt16 @n)
 
+instance (KnownNat n) => KnownDevice '( 'D.PrivateUse1, n) where
+  deviceVal = D.Device D.PrivateUse1 (natValInt16 @n)
+
 type Size = Type -> Type
 
 type Shape = [Type -> Type]
@@ -323,6 +326,7 @@ someDevice D.Device {..} = case someNatVal (fromIntegral deviceIndex) of
     D.CPU -> SomeDevice $ Proxy @'( 'D.CPU, n)
     D.CUDA -> SomeDevice $ Proxy @'( 'D.CUDA, n)
     D.MPS -> SomeDevice $ Proxy @'( 'D.MPS, n)
+    D.PrivateUse1 -> SomeDevice $ Proxy @'( 'D.PrivateUse1, n)
 
 withTensor ::
   D.Tensor ->
@@ -394,6 +398,7 @@ type family BasicArithmeticDTypeIsValid (device :: (D.DeviceType, Nat)) (dtype :
       DTypeIsNotHalf '( 'D.CPU, 0) dtype
     )
   BasicArithmeticDTypeIsValid '( 'D.CUDA, _) dtype = ()
+  BasicArithmeticDTypeIsValid '( 'D.PrivateUse1, _) dtype = ()
   BasicArithmeticDTypeIsValid '( 'D.MPS, 0) dtype = ()
   BasicArithmeticDTypeIsValid '(deviceType, _) dtype = UnsupportedDTypeForDevice deviceType dtype
 
@@ -422,6 +427,7 @@ type family ComparisonDTypeIsValid (device :: (D.DeviceType, Nat)) (dtype :: D.D
       DTypeIsNotHalf '( 'D.CPU, 0) dtype
     )
   ComparisonDTypeIsValid '( 'D.CUDA, _) dtype = ()
+  ComparisonDTypeIsValid '( 'D.PrivateUse1, _) dtype = ()
   ComparisonDTypeIsValid '( 'D.MPS, 0) dtype = ()
   ComparisonDTypeIsValid '(deviceType, _) dtype = UnsupportedDTypeForDevice deviceType dtype
 
@@ -515,6 +521,7 @@ type family MatMulDTypeIsValid (device :: (D.DeviceType, Nat)) (dtype :: D.DType
       DTypeIsNotHalf '( 'D.CPU, 0) dtype
     )
   MatMulDTypeIsValid '( 'D.CUDA, deviceIndex) dtype = DTypeIsFloatingPoint '( 'D.CUDA, deviceIndex) dtype
+  MatMulDTypeIsValid '( 'D.PrivateUse1, deviceIndex) dtype = DTypeIsFloatingPoint '( 'D.PrivateUse1, deviceIndex) dtype
   MatMulDTypeIsValid '( 'D.MPS, 0) dtype = DTypeIsFloatingPoint '( 'D.MPS, 0) dtype
   MatMulDTypeIsValid '(deviceType, _) dtype = UnsupportedDTypeForDevice deviceType dtype
 

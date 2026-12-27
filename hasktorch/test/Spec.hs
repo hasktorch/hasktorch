@@ -1,6 +1,7 @@
 module Main where
 
 import Test.Hspec (hspec)
+import qualified DeviceSpec
 import qualified DimnameSpec
 import qualified ElementwiseSpec
 import qualified FactorySpec
@@ -53,6 +54,7 @@ import qualified Torch.Typed.SerializeSpec
 
 main :: IO ()
 main = hspec $ do
+  DeviceSpec.spec
   DimnameSpec.spec
   ElementwiseSpec.spec
   FactorySpec.spec

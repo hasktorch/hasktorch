@@ -62,6 +62,10 @@ hasMPS
   :: IO (CBool)
 hasMPS = _cast0 Unmanaged.hasMPS
 
+hasPrivateUse1
+  :: IO (CBool)
+hasPrivateUse1 = _cast0 Unmanaged.hasPrivateUse1
+
 hasLAPACK
   :: IO (CBool)
 hasLAPACK = _cast0 Unmanaged.hasLAPACK

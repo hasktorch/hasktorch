@@ -172,8 +172,11 @@ device ::
   -- | object representing the device
   Device
 device t = unsafePerformIO $ do
+  isPrivateUse1 <- cast1 ATen.tensor_is_privateuseone t :: IO Bool
   hasCUDA <- cast0 ATen.hasCUDA :: IO Bool
-  if hasCUDA
+  if isPrivateUse1
+    then pure privateUse1
+    else if hasCUDA
     then do
       isCUDA <- cast1 ATen.tensor_is_cuda t :: IO Bool
       if isCUDA then cuda <$> cast1 ATen.tensor_get_device t else pure cpu
@@ -190,6 +193,7 @@ device t = unsafePerformIO $ do
     cuda :: Int -> Device
     cuda di = Device {deviceType = CUDA, deviceIndex = fromIntegral di}
     mps = Device {deviceType = MPS, deviceIndex = 0}
+    privateUse1 = Device {deviceType = PrivateUse1, deviceIndex = 0}
 
 -- | Returns the data type of the input tensor
 dtype ::
@@ -276,6 +280,7 @@ _toDevice device' t = unsafePerformIO $ do
     CPU -> pure True
     CUDA -> cast0 ATen.hasCUDA
     MPS -> cast0 ATen.hasMPS
+    PrivateUse1 -> cast0 ATen.hasPrivateUse1
   let device = Torch.Tensor.device t
   t' <-
     toDevice'
@@ -297,6 +302,8 @@ _toDevice device' t = unsafePerformIO $ do
     toDevice' CUDA CPU di 0 True | di >= 0 = getOpts t >>= withDeviceType CPU >>= to t -- copy from cuda:di to cpu:0
     toDevice' CPU MPS 0 0 True = getOpts t >>= withDeviceType MPS >>= to t -- copy from cpu:0 to mps:0'
     toDevice' MPS CPU 0 0 True = getOpts t >>= withDeviceType CPU >>= to t -- copy from mps:0 to cpu:0
+    toDevice' CPU PrivateUse1 0 0 True = getOpts t >>= withDeviceType PrivateUse1 >>= to t
+    toDevice' PrivateUse1 CPU 0 0 True = getOpts t >>= withDeviceType CPU >>= to t
     toDevice' dt dt' di di' _ =
       error $
         "cannot move tensor from \""
@@ -347,6 +354,7 @@ _toDeviceNonBlocking device' t = unsafePerformIO $ do
     CPU -> pure True
     CUDA -> cast0 ATen.hasCUDA
     MPS -> cast0 ATen.hasMPS
+    PrivateUse1 -> cast0 ATen.hasPrivateUse1
   let device = Torch.Tensor.device t
   toDevice'
     (deviceType device)
@@ -361,6 +369,8 @@ _toDeviceNonBlocking device' t = unsafePerformIO $ do
     toDevice' CUDA CPU di 0 True | di >= 0 = getOpts t >>= withDeviceType CPU >>= toNonBlocking t
     toDevice' CPU MPS 0 0 True = getOpts t >>= withDeviceType MPS >>= toNonBlocking t
     toDevice' MPS CPU 0 0 True = getOpts t >>= withDeviceType CPU >>= toNonBlocking t
+    toDevice' CPU PrivateUse1 0 0 True = getOpts t >>= withDeviceType PrivateUse1 >>= toNonBlocking t
+    toDevice' PrivateUse1 CPU 0 0 True = getOpts t >>= withDeviceType CPU >>= toNonBlocking t
     toDevice' dt dt' di di' _ =
       error $
         "cannot move tensor from \""

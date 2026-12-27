@@ -353,6 +353,7 @@ type family StandardFloatingPointDTypeValidation (device :: (D.DeviceType, Nat))
       DTypeIsNotHalf '( 'D.CPU, 0) dtype
     )
   StandardFloatingPointDTypeValidation '( 'D.CUDA, deviceIndex) dtype = DTypeIsFloatingPoint '( 'D.CUDA, deviceIndex) dtype
+  StandardFloatingPointDTypeValidation '( 'D.PrivateUse1, deviceIndex) dtype = DTypeIsFloatingPoint '( 'D.PrivateUse1, deviceIndex) dtype
   StandardFloatingPointDTypeValidation '( 'D.MPS, 0) dtype =
     ( DTypeIsFloatingPoint '( 'D.MPS, 0) dtype,
       DTypeIsNotDouble '( 'D.MPS, 0) dtype
@@ -365,6 +366,7 @@ type family StandardDTypeValidation (device :: (D.DeviceType, Nat)) (dtype :: D.
       DTypeIsNotHalf '( 'D.CPU, 0) dtype
     )
   StandardDTypeValidation '( 'D.CUDA, deviceIndex) dtype = DTypeIsNotBool '( 'D.CUDA, deviceIndex) dtype
+  StandardDTypeValidation '( 'D.PrivateUse1, deviceIndex) dtype = DTypeIsNotBool '( 'D.PrivateUse1, deviceIndex) dtype
   StandardDTypeValidation '( 'D.MPS, 0) dtype =
     ( DTypeIsNotBool '( 'D.MPS, 0) dtype,
       DTypeIsNotDouble '( 'D.MPS, 0) dtype

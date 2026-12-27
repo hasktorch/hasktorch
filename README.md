@@ -65,6 +65,7 @@ After setup is done, read the [online tutorials](https://hasktorch.github.io/tut
 
 * [linux+cabal+cpu](#linuxcabalcpu)
 * [linux+cabal+cuda11](#linuxcabalcuda11)
+* [linux+cabal+rocm](#linuxcabalrocm)
 * [macos+cabal+cpu](#macoscabalcpu)
 * [linux+stack+cpu](#linuxstackcpu)
 * [macos+stack+cpu](#macosstackcpu)
@@ -143,6 +144,28 @@ $ ./datasets/download-mnist.sh           # Download the MNIST dataset.
 $ export DEVICE="cuda:0"                 # Set device to CUDA for the MNIST CNN example.
 $ cabal run static-mnist-cnn -- ./mnist/ # Run the MNIST CNN example.
 ```
+
+
+### linux+cabal+rocm
+
+An AMD GPU needs a ROCm build of libtorch. The automatic download would unpack
+its archive (4.5 GB) in memory, so fetch and unpack it yourself:
+
+```sh
+$ wget -O libtorch-rocm.zip https://download.pytorch.org/libtorch/rocm6.4/libtorch-shared-with-deps-2.9.1%2Brocm6.4.zip
+$ unzip libtorch-rocm.zip    # Creates the directory libtorch.
+$ export LIBTORCH_USE_SYSTEM=1
+$ export LIBTORCH_SYSTEM_PREFIX=$PWD/libtorch
+```
+
+The archive contains the ROCm libraries. Then follow the steps for
+[linux+cabal+cpu](#linuxcabalcpu).
+
+ROCm builds of PyTorch use the device type of CUDA, so the first AMD GPU is
+`Device CUDA 0` in Hasktorch, and `cuda:0` for the examples.
+
+Backends that are not part of libtorch, and register themselves for its device
+type `PrivateUse1`, are available as `Device PrivateUse1 0`.
 
 
 ### macos+cabal+cpu

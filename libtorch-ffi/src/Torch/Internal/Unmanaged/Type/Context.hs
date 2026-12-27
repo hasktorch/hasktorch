@@ -26,6 +26,7 @@ C.context $ C.cppCtx <> mempty { C.ctxTypesTable = typeTable }
 
 
 C.include "<ATen/Context.h>"
+C.include "<ATen/detail/PrivateUse1HooksInterface.h>"
 C.include "<vector>"
 
 
@@ -83,6 +84,15 @@ hasMPS
   :: IO (CBool)
 hasMPS  =
   [C.throwBlock| bool { return (at::hasMPS(
+    ));
+  }|]
+
+-- | True once an out-of-tree backend has registered itself in libtorch's
+-- reserved device slot (@PrivateUse1@).
+hasPrivateUse1
+  :: IO (CBool)
+hasPrivateUse1  =
+  [C.throwBlock| bool { return (at::isPrivateUse1HooksRegistered(
     ));
   }|]
 
