@@ -63,6 +63,8 @@ newGeneratorPtr device seed =
       genPtr <- ATen.newMPSGenerator
       ATen.generator_set_current_seed genPtr seed
       return genPtr
+    Device PrivateUse1 _ ->
+      error "explicit generators are not supported on PrivateUse1 devices: draw on the CPU and move the result with toDevice"
 
 mkGenerator :: Device -> Word64 -> IO Generator
 mkGenerator device seed = do

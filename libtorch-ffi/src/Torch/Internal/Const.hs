@@ -100,6 +100,9 @@ kCUDA = [C.pure| int16_t { (int16_t) at::DeviceType::CUDA } |]
 kMPS :: DeviceType
 kMPS = [C.pure| int16_t { (int16_t) at::DeviceType::MPS } |]
 
+kPrivateUse1 :: DeviceType
+kPrivateUse1 = [C.pure| int16_t { (int16_t) at::DeviceType::PrivateUse1 } |]
+
 kMKLDNN :: DeviceType
 kMKLDNN = [C.pure| int16_t { (int16_t) at::DeviceType::MKLDNN } |]
 

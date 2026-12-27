@@ -164,6 +164,9 @@ The archive contains the ROCm libraries. Then follow the steps for
 ROCm builds of PyTorch use the device type of CUDA, so the first AMD GPU is
 `Device CUDA 0` in Hasktorch, and `cuda:0` for the examples.
 
+Backends that are not part of libtorch, and register themselves for its device
+type `PrivateUse1`, are available as `Device PrivateUse1 0`.
+
 
 ### macos+cabal+cpu
 

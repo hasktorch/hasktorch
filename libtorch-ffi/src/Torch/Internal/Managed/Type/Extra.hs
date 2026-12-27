@@ -94,3 +94,8 @@ tensor_dim_c_unsafe
   -> IO (Int64)
 tensor_dim_c_unsafe = cast1 Unmanaged.tensor_dim_c_unsafe
                                                   
+
+tensor_is_privateuseone
+  :: ForeignPtr Tensor
+  -> IO (CBool)
+tensor_is_privateuseone = _cast1 Unmanaged.tensor_is_privateuseone

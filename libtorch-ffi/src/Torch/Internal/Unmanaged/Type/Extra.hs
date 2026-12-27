@@ -161,3 +161,10 @@ tensor_dim_c_unsafe
 tensor_dim_c_unsafe _obj =
   [CUnsafe.block| int64_t { return (*$(at::Tensor* _obj)).dim();
   }|]
+
+tensor_is_privateuseone
+  :: Ptr Tensor
+  -> IO (CBool)
+tensor_is_privateuseone _obj =
+  [CUnsafe.block| bool { return (*$(at::Tensor* _obj)).is_privateuseone();
+  }|]

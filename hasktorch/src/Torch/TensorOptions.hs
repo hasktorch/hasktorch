@@ -43,6 +43,9 @@ withDevice Device {..} opts = unsafePerformIO $ do
     MPS -> do
       hasMPS <- cast0 ATen.hasMPS
       withDevice' deviceType deviceIndex hasMPS opts
+    PrivateUse1 -> do
+      hasPrivateUse1 <- cast0 ATen.hasPrivateUse1
+      withDevice' deviceType deviceIndex hasPrivateUse1 opts
   where
     withDeviceType :: DeviceType -> TensorOptions -> IO TensorOptions
     withDeviceType dt opts = cast2 ATen.tensorOptions_device_D opts dt
@@ -53,6 +56,7 @@ withDevice Device {..} opts = unsafePerformIO $ do
     withDevice' CPU 0 _ opts = pure opts >>= withDeviceType CPU
     withDevice' CUDA di True opts | di >= 0 = pure opts >>= withDeviceIndex di
     withDevice' MPS 0 True opts = pure opts >>= withDeviceType MPS
+    withDevice' PrivateUse1 0 True opts = pure opts >>= withDeviceType PrivateUse1
     withDevice' dt di _ _ =
       error $ "cannot move tensor to \"" <> show dt <> ":" <> show di <> "\""
 
