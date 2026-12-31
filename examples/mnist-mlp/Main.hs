@@ -17,7 +17,7 @@ import Pipes
 import qualified Pipes.Prelude as P
 import Torch
 import Torch.Serialize
-import System.Environment (getArgs)  
+import System.Environment (getArgs, getEnv)
 import Torch.Typed.Vision (initMnist)
 import qualified Torch.Vision as V
 import Prelude hiding (exp)
@@ -54,12 +54,18 @@ mlp MLP {..} input =
     . linear l0
     $ input
 
-trainLoop :: Optimizer o => MLP -> o -> ListT IO (Tensor, Tensor) -> IO MLP
-trainLoop model optimizer = P.foldM step begin done . enumerateData
+-- | Move the parameters of a model to a device.
+toDeviceModel :: Parameterized model => Device -> model -> IO model
+toDeviceModel device' model =
+  replaceParameters model
+    <$> mapM (makeIndependent . toDevice device' . toDependent) (flattenParameters model)
+
+trainLoop :: Optimizer o => Device -> MLP -> o -> ListT IO (Tensor, Tensor) -> IO MLP
+trainLoop device' model optimizer = P.foldM step begin done . enumerateData
   where
     step :: MLP -> ((Tensor, Tensor), Int) -> IO MLP
     step model ((input, label), iter) = do
-      let loss = nllLoss' label $ mlp model input
+      let loss = nllLoss' (toDevice device' label) $ mlp model (toDevice device' input)
       when (iter `mod` 50 == 0) $ do
         putStrLn $ "Iteration: " ++ show iter ++ " | Loss: " ++ show loss
       (newParam, _) <- runStep model optimizer loss 1e-3
@@ -76,7 +82,13 @@ displayImages model (testImg, testLabel) = do
 main :: IO ()
 main = do
   args <- getArgs
+  deviceStr <- try (getEnv "DEVICE") :: IO (Either SomeException String)
   let
+      device' = case deviceStr of
+        Right "cpu" -> Device CPU 0
+        Right "cuda:0" -> Device CUDA 0
+        Right device -> error $ "Unknown device setting: " ++ device
+        _ -> Device CPU 0
       dataPath = case args of
         [] -> error $ "No data path provided"
         _ -> head args
@@ -85,11 +97,12 @@ main = do
       testMnist = V.MNIST {batchSize = 1, mnistData = testData}
       spec = MLPSpec 784 64 32 10
       optimizer = GD
-  init <- sample spec
+  init <- toDeviceModel device' =<< sample spec
   model <- foldLoop init 5 $ \model _ ->
-    runContT (streamFromMap (datasetOpts 2) trainMnist) $ trainLoop model optimizer . fst
+    runContT (streamFromMap (datasetOpts 2) trainMnist) $ trainLoop device' model optimizer . fst
 
   -- show test images + labels
-  forM_ [0 .. 10] $ displayImages model <=< getItem testMnist
+  cpuModel <- toDeviceModel (Device CPU 0) model
+  forM_ [0 .. 10] $ displayImages cpuModel <=< getItem testMnist
 
   putStrLn "Done"

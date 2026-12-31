@@ -8,3 +8,4 @@
 - Expose the parameter group interface for `CppOptim` (per-group Adam/AdamW options).
 - Implement non-blocking host-to-device transfer.
 - Remove partial signatures from `Torch.Typed.NN.Convolution`.
+- Initialize the typed `Linear`, `Conv*d` and `ConvTranspose*d` like PyTorch, uniformly within `1 / sqrt fan_in`, instead of from the standard normal distribution.
